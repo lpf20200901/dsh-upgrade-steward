@@ -1,0 +1,5 @@
+# 换行符统一：仓库内文本一律 LF（Windows 上也不会把整仓改成 CRLF）
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.tgz binary

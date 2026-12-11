@@ -1,0 +1,6 @@
+node_modules/
+.npm-cache/
+*.tgz
+.dbg*/
+.DS_Store
+Thumbs.db

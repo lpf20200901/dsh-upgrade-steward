@@ -1,0 +1,39 @@
+{
+  "schema": "product-flow/v0",
+  "project": "dsh-upgrade-steward",
+  "current": "v0.1.0",
+  "stage": "build",
+  "stages": [
+    "propose",
+    "design",
+    "build",
+    "verify",
+    "release",
+    "retro"
+  ],
+  "gates": {
+    "propose": {
+      "passed": true,
+      "evidence": [
+        "vision.md",
+        "releases/v0.1.0/01-变更说明.md（已定稿）",
+        "backlog.md",
+        "DECISIONS.md"
+      ]
+    },
+    "design": {
+      "passed": false,
+      "missing": [
+        "02-设计与决策.md 第六节 4 条待验证",
+        "build 任务拆分"
+      ]
+    },
+    "build": {
+      "passed": false,
+      "evidence": [
+        "releases/v0.2.0/tasks.md（通道已真机验，回退待第二批）"
+      ]
+    }
+  },
+  "updatedAt": "2026-12-11"
+}

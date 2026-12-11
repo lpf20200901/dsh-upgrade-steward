@@ -1,0 +1,11 @@
+# dsh-upgrade-steward bundle patch：把「升级管家」插进一个 dsh profile 的 loader 栈。
+#
+# ⚠️ 必须写在 `- insert:` 下面 —— 裸条目会被当成"改已有 id"而被**静默忽略**
+# （dsh-memory-delta 实测踩过：加裸条目，重启后毫无反应，日志里也没有任何提示）。
+#
+# 行 id 与 name 都用包名 dsh-upgrade-steward（client bundle 的模块身份也是它，别写别名）。
+- insert:
+    - id: dsh-upgrade-steward
+      name: dsh-upgrade-steward
+      config:
+        enabled: true
