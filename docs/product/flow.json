@@ -1,8 +1,8 @@
 {
   "schema": "product-flow/v0",
   "project": "dsh-upgrade-steward",
-  "current": "v0.1.0",
-  "stage": "build",
+  "current": "v1.0.0",
+  "stage": "release",
   "stages": [
     "propose",
     "design",
@@ -33,7 +33,22 @@
       "evidence": [
         "releases/v0.2.0/tasks.md（通道已真机验，回退待第二批）"
       ]
+    },
+    "release": {
+      "passed": true,
+      "evidence": [
+        "GitHub Release v1.0.0（2026-12-11）",
+        "Gitee Release v1.0.0",
+        "市场 PR #22408"
+      ]
     }
   },
-  "updatedAt": "2026-12-11"
+  "updatedAt": "2026-12-14",
+  "history": [
+    {
+      "version": "v1.0.0",
+      "stage": "released",
+      "note": "首个正式版：GitHub/Gitee Release + 市场 PR #22408（待合并）；npm 未发布"
+    }
+  ]
 }
