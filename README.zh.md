@@ -49,8 +49,10 @@ DSH 内核升级时会重新校验每个插件的 `peerDependencies`，不达标
 
 ```powershell
 # 插件市场装（推荐，装完完全退出 DSH 再启动）
-# 或在 profile 里手装：
+# 或在 profile 里按包名装（npm）：
 cd ~/.dsh
+dsh plugin --profile desktop add dsh-upgrade-steward
+# 或钉某个 tag：
 dsh plugin --profile desktop add "github:lpf20200901/dsh-upgrade-steward#v1.0.0"
 ```
 

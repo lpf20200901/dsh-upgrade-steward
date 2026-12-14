@@ -37,6 +37,20 @@ the risk and its evidence**.
   installable versions — they carry no assets.
 - No workbench-level rollback is offered: the official installer only installs forward.
 
+## Install
+
+```powershell
+# via the plugin market (recommended; quit DSH completely, then start it again)
+# or from the profile by package name (npm):
+cd ~/.dsh
+dsh plugin --profile desktop add dsh-upgrade-steward
+# or pinned to a tag:
+dsh plugin --profile desktop add "github:lpf20200901/dsh-upgrade-steward#v1.0.0"
+```
+
+> `cordis.patch.yml` already contains an `- insert:` row; the host merges it on market/CLI install and it travels with
+> the directory on a manual copy. **A full quit + restart is required** — routes and the sidebar entry register at boot.
+
 ## Roadmap
 
 - **v1.0.0** preflight + plugin upgrade/rollback + batch + workbench installer channel (current)
