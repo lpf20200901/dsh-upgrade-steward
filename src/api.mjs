@@ -101,7 +101,9 @@ export function createRoutes({ paths, config, ctx = null }) {
     run: async (body) => {
       // 面板没选择目标版本时传空 = 用当前版本（这是"没选择则默认当前版本"那条需求）
       const target = typeof body?.target === 'string' && body.target.trim() ? body.target.trim() : null;
-      return assembleState({ paths, target, timeoutMs, cardsFile });
+      // 点「重新检查」时带 refresh：绕过 30 分钟的 npm 缓存，刚发的版本立刻可见
+      const refresh = body?.refresh === true;
+      return assembleState({ paths, target, timeoutMs, cardsFile, refresh });
     },
   });
 

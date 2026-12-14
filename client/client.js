@@ -157,11 +157,11 @@ window.__ModuleLoader__.load({
       const [confirmKey, setConfirmKey] = useState(null);
       const [opMessage, setOpMessage] = useState(null);
 
-      const load = useCallback(async (nextTarget) => {
+      const load = useCallback(async (nextTarget, options) => {
         setLoading(true);
         setError(null);
         try {
-          const data = await postJson(STATE_URL, { target: nextTarget ?? '' });
+          const data = await postJson(STATE_URL, { target: nextTarget ?? '', refresh: options && options.refresh === true });
           cache = { at: Date.now(), target: nextTarget ?? '', data };
           setState(data);
         } catch (err) {
@@ -493,7 +493,7 @@ window.__ModuleLoader__.load({
           );
           loadOps();
           // 装完立刻重读一遍状态，别让表格停在上一次的版本上（"升级成功但行里还是旧版本"最容易被当成没生效）
-          load(state ? state.target : null);
+          load(state ? state.target : null, { refresh: true });
         } catch (err) {
           setBatchMessage('批量升级没成：' + (err?.message || String(err)));
         } finally {
@@ -619,7 +619,7 @@ window.__ModuleLoader__.load({
           ]),
           h('div', { key: 'actions', className: 'us-actions' }, [
             h('span', { key: 'gen', className: 'us-tiny' }, '检查于 ' + clockOf(state.generatedAt)),
-            h('button', { key: 'r', className: 'us-btn', disabled: loading, onClick: () => load(target) }, loading ? '检查中…' : '重新检查'),
+            h('button', { key: 'r', className: 'us-btn', disabled: loading, onClick: () => load(target, { refresh: true }) }, loading ? '检查中…' : '重新检查'),
             h('button', { key: 's', className: 'us-btn', disabled: busy, onClick: takeSnapshot }, busy ? '写入中…' : '写升级前快照'),
           ]),
         ]),

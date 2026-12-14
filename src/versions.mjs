@@ -12,6 +12,9 @@ import path from 'node:path';
 export const RELEASES_URL = 'https://api.github.com/repos/deepseek-ai/deepseek-harness/releases?per_page=100';
 export const NPM_LATEST_URL = (name) => `https://registry.npmjs.org/${name.replace('/', '%2F')}/latest`;
 const TTL_MS = 24 * 60 * 60 * 1000;
+// npm 的"有没有新版"必须比"工作台有哪些版本"换得更勤：发版当天，24 小时缓存会让面板
+// 一直说"已是最新"（用户看到的版本停在旧版，还以为我们没发）。半小时够短，也不会打爆 registry。
+export const NPM_TTL_MS = 30 * 60 * 1000;
 
 export function readCache(file) {
   try {
@@ -35,6 +38,12 @@ export function writeCache(file, data) {
 export function isFresh(cache, now = Date.now()) {
   const at = cache?.fetchedAt ? Date.parse(cache.fetchedAt) : 0;
   return Number.isFinite(at) && now - at < TTL_MS;
+}
+
+/** npm 查询结果按条判断新鲜度（每条自带 fetchedAt）。 */
+export function isFreshNpm(entry, now = Date.now()) {
+  const at = entry?.fetchedAt ? Date.parse(entry.fetchedAt) : 0;
+  return Number.isFinite(at) && now - at < NPM_TTL_MS;
 }
 
 /** GitHub release tag 形如 `dsh-v0.2.2-rc.5`；只认能解析成 semver 的。 */

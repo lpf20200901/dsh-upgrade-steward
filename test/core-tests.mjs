@@ -212,6 +212,64 @@ if (semver) checkAsync('无卡的高版本目标：插件落 uncovered，不是 
   assert.ok(state.versions.queue.includes('0.2.3'));
 });
 
+if (semver) checkAsync('旧版但兼容：可升级版本要亮出来，状态仍是可用', async () => {
+  const root = path.join(tmp, 'profile-outdated');
+  makeProfile(root, [{ name: 'outdated-plugin', version: '1.0.0', peers: { '@deepseek-ai/dsh': '>=0.1.7-rc.1' } }]);
+  const paths = {
+    home: tmp,
+    dshHome: path.join(tmp, 'dsh-outdated'),
+    profileName: 'test',
+    profileDir: root,
+    installDir: '',
+    stateDir: path.join(tmp, 'dsh-outdated', 'storages', 'dsh-upgrade-steward'),
+  };
+  const fakeFetch = async (url) => ({
+    ok: true,
+    json: async () => (String(url).includes('registry.npmjs.org')
+      ? { version: '1.1.0', peerDependencies: { '@deepseek-ai/dsh': '>=0.1.7-rc.1' } }
+      : [{ tag_name: 'dsh-v0.2.2-rc.5' }]),
+  });
+  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now() });
+  const plugin = state.plugins.find((item) => item.name === 'outdated-plugin');
+  assert.equal(plugin.state, 'ok');
+  assert.equal(plugin.upgradeTo, '1.1.0');
+  assert.equal(plugin.latestVersion, '1.1.0');
+});
+
+if (semver) checkAsync('被拒载且缓存里没有更高版：重问 npm，不死守旧缓存', async () => {
+  const root = path.join(tmp, 'profile-stale-cache');
+  makeProfile(root, [{ name: 'cache-plugin', version: '1.2.0', peers: { '@deepseek-ai/dsh': '^0.1.7-rc.1' } }]);
+  const stateDir = path.join(tmp, 'dsh-stale', 'storages', 'dsh-upgrade-steward');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(path.join(stateDir, 'versions-cache.json'), JSON.stringify({
+    fetchedAt: new Date().toISOString(),
+    npm: { 'cache-plugin': { version: '1.2.0', fetchedAt: new Date().toISOString() } },
+  }), 'utf8');
+  const paths = {
+    home: tmp,
+    dshHome: path.join(tmp, 'dsh-stale'),
+    profileName: 'test',
+    profileDir: root,
+    installDir: '',
+    stateDir,
+  };
+  let npmHits = 0;
+  const fakeFetch = async (url) => {
+    if (String(url).includes('registry.npmjs.org')) npmHits += 1;
+    return {
+      ok: true,
+      json: async () => (String(url).includes('registry.npmjs.org')
+        ? { version: '1.3.0', peerDependencies: { '@deepseek-ai/dsh': '>=0.2.0-rc.1' } }
+        : [{ tag_name: 'dsh-v0.2.2-rc.5' }]),
+    };
+  };
+  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now() });
+  const plugin = state.plugins.find((item) => item.name === 'cache-plugin');
+  assert.equal(npmHits, 1);
+  assert.equal(plugin.state, 'upgrade');
+  assert.equal(plugin.upgradeTo, '1.3.0');
+});
+
 /* ------------------------------------------------------------------ 快照 */
 check('快照：写两份就有两份，且不互相覆盖', () => {
   const stateDir = path.join(tmp, 'snap');

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { hostInfo, shellInfo } from './collect.mjs';
 import { collectProfile, inspectPlugins, loadSemver, readJsonIfExists } from './compat.mjs';
 import { planSegments, loadCards } from './upstream.mjs';
-import { isFresh, loadNpmLatest, loadWorkbenchVersions, readCache, writeCache } from './versions.mjs';
+import { isFreshNpm, loadNpmLatest, loadWorkbenchVersions, readCache, writeCache } from './versions.mjs';
 import { listSnapshots } from './snapshot.mjs';
 
 const STATE_LABEL = {
@@ -39,29 +39,38 @@ function outcomeOf(plugin, coverage) {
  * 版本缺失的插件：查 npm 最新版，看它的**声明**能不能覆盖目标版本。
  * 只有"新版本自己声明支持"才算有救（这是 upgrade 的唯一依据）。
  */
-async function upgradeLookup(plugins, { target, semver, fetchImpl, timeoutMs, cacheFile, now }) {
+async function upgradeLookup(plugins, { target, semver, fetchImpl, timeoutMs, cacheFile, now, refresh = false }) {
   const cache = readCache(cacheFile) ?? {};
   const npmCache = cache.npm && typeof cache.npm === 'object' ? cache.npm : {};
-  const fresh = isFresh(cache, now);
   const result = new Map();
   if (!semver) return { result, cache, dirty: false };
 
   let dirty = false;
+  const newerThanInstalled = (version, installed) => {
+    try {
+      return Boolean(version) && Boolean(installed) && Boolean(semver.valid(version)) && semver.gt(version, installed);
+    } catch {
+      return false;
+    }
+  };
   for (const plugin of plugins) {
-    if (plugin.installed && !plugin.exempted && Object.keys(plugin.failing).length > 0) {
-      const cached = npmCache[plugin.name];
-      if (fresh && cached && cached.version) {
-        result.set(plugin.name, cached);
-        continue;
-      }
-      try {
-        const latest = await loadNpmLatest(plugin.name, { fetchImpl, timeoutMs });
-        npmCache[plugin.name] = { ...latest, fetchedAt: new Date(now).toISOString() };
-        dirty = true;
-        result.set(plugin.name, latest);
-      } catch (error) {
-        result.set(plugin.name, { version: null, error: error?.message ?? String(error) });
-      }
+    if (!plugin.installed || plugin.exempted) continue;
+    const blocked = Object.keys(plugin.failing ?? {}).length > 0;
+    const cached = npmCache[plugin.name];
+    // 每条 npm 结果按自己的 fetchedAt 判新鲜（30 分钟），"重新检查"还能强制绕过缓存：
+    // 面板说"已是最新"而我们其实刚发版，会被当成没发出去。
+    const cacheUsable = !refresh && isFreshNpm(cached, now) && !(blocked && !newerThanInstalled(cached.version, plugin.installed));
+    if (cacheUsable) {
+      result.set(plugin.name, cached);
+      continue;
+    }
+    try {
+      const latest = await loadNpmLatest(plugin.name, { fetchImpl, timeoutMs });
+      npmCache[plugin.name] = { ...latest, fetchedAt: new Date(now).toISOString() };
+      dirty = true;
+      result.set(plugin.name, latest);
+    } catch (error) {
+      result.set(plugin.name, { version: null, error: error?.message ?? String(error) });
     }
   }
   return { result, cache: { ...cache, npm: npmCache, fetchedAt: new Date(now).toISOString() }, dirty };
@@ -76,6 +85,7 @@ export async function assembleState({
   cardsFile,
   semver: semverOverride = null,
   env = process.env,
+  refresh = false,
 } = {}) {
   const host = hostInfo(paths, env);
   const shell = shellInfo(paths, env);
@@ -139,7 +149,7 @@ export async function assembleState({
   const inspected = inspectPlugins(paths.profileDir, target, semver);
   const basePlugins = inspected?.plugins ?? [];
 
-  const lookups = await upgradeLookup(basePlugins, { target, semver, fetchImpl, timeoutMs, cacheFile, now });
+  const lookups = await upgradeLookup(basePlugins, { target, semver, fetchImpl, timeoutMs, cacheFile, now, refresh });
 
   const plugins = basePlugins.map((plugin) => {
     const base = outcomeOf(plugin, coverage);
@@ -147,10 +157,18 @@ export async function assembleState({
     let why = base.why;
     let upgradeTo = null;
     const latest = lookups.result.get(plugin.name);
-    if (state === 'blocked' && latest?.version && latest.version !== plugin.installed) {
+    // "能升"不再只服务于"被拒载"这一种情况：装的是旧版、npm 上有新版，也要把目标版本
+    // 亮出来（否则面板永远显示"—"，用户以为我们没有新版）。
+    let newer = false;
+    try {
+      newer = Boolean(semver) && Boolean(latest?.version) && Boolean(plugin.installed) && semver.gt(latest.version, plugin.installed);
+    } catch {
+      newer = false;
+    }
+    if (newer) {
       const peers = latest.peerDependencies ?? {};
       const declared = Object.entries(peers).filter(([name]) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'));
-      const allOk = declared.length > 0 && declared.every(([, range]) => {
+      const covers = declared.length === 0 || declared.every(([, range]) => {
         const requirement = ['workspace:^', 'workspace:~', 'workspace:*'].includes(range) ? target : range;
         try {
           return typeof range === 'string' && semver.satisfies(target, requirement, { includePrerelease: true });
@@ -158,11 +176,13 @@ export async function assembleState({
           return false;
         }
       });
-      if (allOk) {
-        state = 'upgrade';
+      if (covers) {
         upgradeTo = latest.version;
-        why = `${plugin.installed} 的声明不覆盖 ${target}；${latest.version} 的声明覆盖它`;
-      } else {
+        if (state === 'blocked') {
+          state = 'upgrade';
+          why = `${plugin.installed} 的声明不覆盖 ${target}；${latest.version} 的声明覆盖它`;
+        }
+      } else if (state === 'blocked') {
         why = `${why}；npm 上最新 ${latest.version} 也没声明支持 ${target}`;
       }
     }
