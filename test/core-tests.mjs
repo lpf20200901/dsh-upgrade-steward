@@ -51,7 +51,16 @@ function checkAsync(name, fn) {
 /* ---------------------------------------------------------------- semver 语义 */
 const REAL_PROFILE = path.join(os.homedir(), '.dsh', 'profiles', 'desktop');
 const semver = loadSemver(REAL_PROFILE);
-check('能从本机 profile 借到 semver', () => assert.equal(typeof semver?.satisfies, 'function'));
+if (semver) {
+  check('能从本机 profile 借到 semver', () => assert.equal(typeof semver?.satisfies, 'function'));
+} else if (process.env.DSH_REQUIRE_SEMVER === '1') {
+  // 本地跑全量时要求借到（CI/干净机器上没有 DSH，默认跳过）
+  check('本机 profile 里能找到 semver（DSH_REQUIRE_SEMVER=1）', () => {
+    throw new Error('没在 ~/.dsh/profiles/desktop 里找到 semver');
+  });
+} else {
+  console.log('  skip 本机没有 DSH profile 可借 semver（CI 上正常跳过；本地装过 DSH 就会跑）');
+}
 
 if (semver) {
   const PRE = { includePrerelease: true };
@@ -107,7 +116,7 @@ function makeProfile(root, plugins) {
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'us-test-'));
-checkAsync('假 profile 的插件被正确分档', async () => {
+if (semver) checkAsync('假 profile 的插件被正确分档', async () => {
   const root = path.join(tmp, 'profile');
   makeProfile(root, [
     { name: 'good-plugin', version: '1.0.0', peers: { '@deepseek-ai/dsh': '^0.2.0-rc.1' } },
@@ -167,7 +176,7 @@ if (semver && fs.existsSync(cardsFile)) {
 }
 
 /* ------------------------------------------------------------------ 四态组装 */
-checkAsync('无卡的高版本目标：插件落 uncovered，不是 ok', async () => {
+if (semver) checkAsync('无卡的高版本目标：插件落 uncovered，不是 ok', async () => {
   const root = path.join(tmp, 'profile-state');
   makeProfile(root, [{ name: 'good-plugin', version: '1.0.0', peers: { '@deepseek-ai/dsh': '^0.2.0-rc.1' } }]);
   const paths = {
@@ -226,7 +235,7 @@ check('快照：超过保留份数删最旧的', () => {
 });
 
 /* ------------------------------------------------- 回归：读不到工作台版本也不许崩 */
-check('没有目标版本时 inspectPlugins 直接返回 error（不把 null 喂给 semver）', () => {
+if (semver) check('没有目标版本时 inspectPlugins 直接返回 error（不把 null 喂给 semver）', () => {
   const root = path.join(tmp, 'profile-null-target');
   makeProfile(root, [{ name: 'x', version: '1.0.0', peers: { '@deepseek-ai/dsh': '^0.2.0-rc.1' } }]);
   assert.equal(inspectPlugins(root, null, semver).error, '没有有效的目标版本，判不了兼容性');
