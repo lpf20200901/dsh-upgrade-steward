@@ -2,7 +2,7 @@
   "schema": "product-flow/v0",
   "project": "dsh-upgrade-steward",
   "current": "v1.0.0",
-  "stage": "release",
+  "stage": "retro",
   "stages": [
     "propose",
     "design",
@@ -34,12 +34,29 @@
         "releases/v0.2.0/tasks.md（通道已真机验，回退待第二批）"
       ]
     },
+    "verify": {
+      "passed": true,
+      "missing": [],
+      "evidence": [
+        "releases/v1.0.0/01-变更说明.md 判据表（真机结果写在这张表里：exitCode 0 / 回退后磁盘版本读回 / 299,594,368 字节 sha512 通过）"
+      ],
+      "note": "这版没写 03-测试与验收.md，验收结论来自 01 的判据表；2026-12-14 对发布代码补跑 npm test 39 断言全绿（core 29 + workbench 10），面板与 CLI 对拍 17 个插件"
+    },
     "release": {
       "passed": true,
       "evidence": [
         "GitHub Release v1.0.0（2026-12-11）",
         "Gitee Release v1.0.0",
         "市场 PR #22408"
+      ],
+      "note": "GitHub/Gitee 已发；市场只到「PR 已开」，未合并（2026-12-14 核：state=open、1 条检查失败）"
+    },
+    "retro": {
+      "passed": false,
+      "missing": [
+        "02-设计与决策.md",
+        "03-测试与验收.md",
+        "04-发布记录.md"
       ]
     }
   },
@@ -49,6 +66,11 @@
       "version": "v1.0.0",
       "stage": "released",
       "note": "首个正式版：GitHub/Gitee Release + 市场 PR #22408（待合并）；npm 未发布"
+    },
+    {
+      "version": "v1.0.0",
+      "stage": "retro",
+      "note": "05-复盘已写，结论：继续（暂定）。3 天 7 次附件下载 / 0 star / 0 issue / 0 句对话；市场未收录（market.pin 404，PR #22408 open 且 1 条检查失败），npm 按设计不发；欠 02/03/04，两条判据未达成（四态一致、批量不拖垮）"
     }
   ]
 }
