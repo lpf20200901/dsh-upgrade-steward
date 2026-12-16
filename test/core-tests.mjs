@@ -115,6 +115,19 @@ function makeProfile(root, plugins) {
   }
 }
 
+/**
+ * 给 assembleState 钉死一个"宿主版本"。
+ * 不钉的话 hostInfo 会从环境变量 DSH_INSTALL_DIR（或进程位置）读本机真实工作台版本，
+ * 测试断言就跟着本机版本变：本机升到 0.3.0-rc.2 后，0.2.3 不再算"更高的版本"，用例假红。
+ * 传 env: {} 再配上这个假安装目录 = 0.2.x 宿主，任何机器上结果都一样。
+ */
+function pinHost(root, version) {
+  const dir = path.join(root, 'node_modules', '@deepseek-ai', 'dsh');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version }), 'utf8');
+  return root;
+}
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'us-test-'));
 if (semver) checkAsync('假 profile 的插件被正确分档', async () => {
   const root = path.join(tmp, 'profile');
@@ -184,7 +197,7 @@ if (semver) checkAsync('无卡的高版本目标：插件落 uncovered，不是 
     dshHome: path.join(tmp, 'dsh'),
     profileName: 'test',
     profileDir: root,
-    installDir: '',
+    installDir: pinHost(path.join(tmp, 'host-022-queue'), '0.2.2-rc.5'),
     stateDir: path.join(tmp, 'dsh', 'storages', 'dsh-upgrade-steward'),
   };
   const fakeFetch = async (url) => ({
@@ -203,6 +216,7 @@ if (semver) checkAsync('无卡的高版本目标：插件落 uncovered，不是 
     semver,
     now: Date.now(),
     cardsFile: fs.existsSync(cardsFile) ? cardsFile : null,
+    env: {},
   });
   assert.equal(state.ok, true);
   assert.equal(state.target, '0.2.3');
@@ -220,7 +234,7 @@ if (semver) checkAsync('旧版但兼容：可升级版本要亮出来，状态�
     dshHome: path.join(tmp, 'dsh-outdated'),
     profileName: 'test',
     profileDir: root,
-    installDir: '',
+    installDir: pinHost(path.join(tmp, 'host-022-outdated'), '0.2.2-rc.5'),
     stateDir: path.join(tmp, 'dsh-outdated', 'storages', 'dsh-upgrade-steward'),
   };
   const fakeFetch = async (url) => ({
@@ -229,7 +243,7 @@ if (semver) checkAsync('旧版但兼容：可升级版本要亮出来，状态�
       ? { version: '1.1.0', peerDependencies: { '@deepseek-ai/dsh': '>=0.1.7-rc.1' } }
       : [{ tag_name: 'dsh-v0.2.2-rc.5' }]),
   });
-  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now() });
+  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now(), env: {} });
   const plugin = state.plugins.find((item) => item.name === 'outdated-plugin');
   assert.equal(plugin.state, 'ok');
   assert.equal(plugin.upgradeTo, '1.1.0');
@@ -250,7 +264,7 @@ if (semver) checkAsync('被拒载且缓存里没有更高版：重问 npm，不�
     dshHome: path.join(tmp, 'dsh-stale'),
     profileName: 'test',
     profileDir: root,
-    installDir: '',
+    installDir: pinHost(path.join(tmp, 'host-022-stale'), '0.2.2-rc.5'),
     stateDir,
   };
   let npmHits = 0;
@@ -263,7 +277,7 @@ if (semver) checkAsync('被拒载且缓存里没有更高版：重问 npm，不�
         : [{ tag_name: 'dsh-v0.2.2-rc.5' }]),
     };
   };
-  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now() });
+  const state = await assembleState({ paths, fetchImpl: fakeFetch, semver, now: Date.now(), env: {} });
   const plugin = state.plugins.find((item) => item.name === 'cache-plugin');
   assert.equal(npmHits, 1);
   assert.equal(plugin.state, 'upgrade');
