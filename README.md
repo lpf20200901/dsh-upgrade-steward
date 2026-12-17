@@ -27,6 +27,9 @@ the risk and its evidence**.
   executor (per-item journal, per-item lock, one failure never blocks the rest, capped at 20 items).
 - Upgrades go through the plugin market's own channel; **rollback** installs the previous version back through the
   host's own package manager (the exact command the market uses internally).
+- Only the "mature" version the market allows is offered: when a release is still in the market's release waiting
+  period the row says so (with the ETA), and the upgrade request carries the market's `eligibleVersion` — without it
+  the market answers 409 `staleTarget`.
 - Every write is journaled *before* it runs; the panel shows per-item status and a rollback button only when the
   previous version is actually known.
 

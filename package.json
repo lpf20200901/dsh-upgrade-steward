@@ -1,6 +1,6 @@
 {
   "name": "dsh-upgrade-steward",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "升级管家：工作台与已装插件的升级预检与执行 —— 先看清「升到某个版本后哪些插件会被内核拒载」，再升级、可回退。版本卡思路来自 oh-my-dsh/dsh-plugin-upgrade-skill（MIT），本插件不重分发其内容。",
   "repository": {
     "type": "git",
@@ -40,7 +40,7 @@
   },
   "scripts": {
     "check": "node --check src/plugin.mjs && node --check src/api.mjs && node --check src/compat.mjs && node --check src/collect.mjs && node --check src/versions.mjs && node --check src/upstream.mjs && node --check src/snapshot.mjs && node --check src/state.mjs && node --check src/execute.mjs && node --check src/workbench.mjs && node --check client/client.js",
-    "test": "npm run check && node test/core-tests.mjs && node test/workbench-tests.mjs"
+    "test": "npm run check && node test/core-tests.mjs && node test/workbench-tests.mjs && node test/market-client-tests.mjs"
   },
   "keywords": [
     "dsh",

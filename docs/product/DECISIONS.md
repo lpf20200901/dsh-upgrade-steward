@@ -136,4 +136,17 @@
 - 已知取舍：行里只亮"npm 最新版能否覆盖目标"这一件事；「看全部版本」仍是只读清单，不提供任意版本安装
   （安装旧版只在回退通道里、且必须有升级记录）。
 
+## 2026-12-17 · 插件升级目标听市场的，不自作主张用 npm 最新版
+
+- 现象：DSH 0.3.0-rc.3 上，升级管家里显示「可升级」的插件逐个点「升级」→ 全部失败，操作记录里**一条**都没有。
+- 根因：dshmarket 1.88.3 加了「发布等待期」——`/dsh-market/update` 不带 `eligibleVersion` 时，只要 npm 最新版
+  还在等待期就 `409 staleTarget`（不写 package.json、不打市场日志、不落我们的操作记录）；而我们的目标版本
+  来自 npm 最新版（`upgradeTo`），本来就不是市场认可的那个。
+- 决策：市场口径以 `/dsh-market/updates` 为准（`updateAvailable` 才算「现在能升」，目标只认 `eligibleVersion`），
+  调的 `/dsh-market/update` 请求体里带上它；有市场数据时不再回退到 npm 的 `upgradeTo`。
+  行里写明「最新 X 还在等待期（约 … 后可装）」。
+- 理由：市场自己的等待策略（pnpm 供应链的 `minimumReleaseAge` 一类）不是我们该绕的；它说什么时候能装，
+  我们就显示什么时候能装，否则界面在撒谎。
+- 验证：带 `eligibleVersion:0.4.27` POST → 200 装到 0.4.27；UI 点 skills-manager → 1.5.15 成功。
+- 契约测试：`test/market-client-tests.mjs`（5 断言，走查 client 源码；它是 classic script，不能 import）。
 

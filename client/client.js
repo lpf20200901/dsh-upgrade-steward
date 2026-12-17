@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({
     const MARKET_CAPS = '/dsh-market/api/v1/capabilities';    // 市场「已安装」页自己用的那两条：同步执行、原地升级、自带回退点、成功后热加载。
     // 公开 API v1 遇到「有 agent 在运行」一律拒绝，而面板本身就跑在会话里 —— 所以走这两条。
     const LEGACY_UPDATE = '/dsh-market/update';
+    const LEGACY_UPDATES = '/dsh-market/updates';   // 市场前端自己用的「谁能升、能升到哪一版（eligibleVersion）」接口
     const LEGACY_ROLLBACK = '/dsh-market/rollback';
     // 市场的「快照」：升级前拍一张配置快照，回退时恢复它（市场 UI 的同一套机制）
     const MARKET_SNAPSHOT = '/dsh-market/snapshots';
@@ -220,6 +221,7 @@ window.__ModuleLoader__.load({
       // 市场通道：有就优先用（内核自带插件管理器，走的是市场自己的原地升级 + 回退点）
       const [market, setMarket] = useState(null);
       const [marketPackages, setMarketPackages] = useState([]);
+      const [marketUpdates, setMarketUpdates] = useState({});
       const [marketOps, setMarketOps] = useState([]);
       useEffect(() => {
         let alive = true;
@@ -237,22 +239,27 @@ window.__ModuleLoader__.load({
         return () => { alive = false; };
       }, []);
 
-      // 市场自己的「谁可以升级」判定（同一个宿主里的真实答案：它认识 npm 来源，我们只认 GitHub 标签）
-      useEffect(() => {
-        let alive = true;
-        const read = async () => {
-          try {
-            const res = await fetch('/dsh-market/api/v1/updates/summary', { headers: { accept: 'application/json' } });
-            if (!res.ok) return;
-            const data = await res.json();
-            if (alive && data && Array.isArray(data.packages)) setMarketPackages(data.packages);
-          } catch (err) {
-            if (alive) setMarketPackages([]);
-          }
-        };
-        read();
-        return () => { alive = false; };
+      // 市场自己的「谁可以升级」判定（同一个宿主里的真实答案：它认识 npm 来源，我们只认 GitHub 标签）。
+      // ⚠️ 0.3.0-rc.3 起市场有「发布等待期」（pnpm 11 的 minimumReleaseAge fresh-release hold）：
+      //    latest 可能是还在等待期里的版本，**装不了**；能装的是同一响应里的 eligibleVersion。
+      //    所以升级目标一律取 eligibleVersion（没有 eligibleVersion 且 updateAvailable=false 的就是现在升不了）。
+      const readMarketUpdates = useCallback(async () => {
+        try {
+          const res = await fetch(LEGACY_UPDATES, { headers: { accept: 'application/json' } });
+          if (!res.ok) return;
+          const data = await res.json();
+          const updates = data && data.updates && typeof data.updates === 'object' ? data.updates : null;
+          if (!updates) return;
+          setMarketUpdates(updates);
+          const packages = Object.entries(updates)
+            .filter(([, entry]) => entry && entry.updateAvailable && (entry.eligibleVersion || entry.latest))
+            .map(([name, entry]) => ({ name, latestVersion: entry.eligibleVersion || entry.latest }));
+          setMarketPackages(packages);
+        } catch (err) {
+          setMarketPackages([]);
+        }
       }, []);
+      useEffect(() => { readMarketUpdates(); }, [readMarketUpdates]);
 
       // 市场「已安装」页自己走的那条升级通道：原地升级 + 自带回退点 + 成功后热加载。
       // 它与公开 API 的差别只有一个 —— 它认用户确认（confirmAgentsRunning），
@@ -276,10 +283,15 @@ window.__ModuleLoader__.load({
         const before = plugin.installed || null;
         // 先拍快照：市场自己的回退点只覆盖它自己的失败路径，用户主动回退得靠这张快照。
         const snapshotId = await takeMarketSnapshot(`升级前：${plugin.name} ${before || '?'} → ${targetVersion || '?'}`);
+        // 0.3.0-rc.3 市场有「发布等待期」：只带 name 会被 409 staleTarget（最新版还在等待期，装不了）；
+        // 必须带上市场自己算出来的成熟版 eligibleVersion 才放行（它 = 我们界面里显示的升级目标）
+        const payload = { name: plugin.name, confirmAgentsRunning: true };
+        const mu = marketUpdateOf(plugin.name);
+        if (mu && mu.eligibleVersion) payload.eligibleVersion = mu.eligibleVersion;
         const res = await fetch(LEGACY_UPDATE, {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
-          body: JSON.stringify({ name: plugin.name, confirmAgentsRunning: true })
+          body: JSON.stringify(payload)
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || body.ok === false) {
@@ -320,9 +332,11 @@ window.__ModuleLoader__.load({
         const targetVersion = upgradeTargetOf(plugin);
         if (confirmKey !== key) {
           setConfirmKey(key);
-          const marketLatest = (marketById.get(plugin.name) || {}).latestVersion;
+          const mu = marketUpdateOf(plugin.name);
+          const heldLatest = mu && mu.heldUpdate && mu.heldUpdate.latest;
+          const heldNote = heldLatest ? `（最新 ${heldLatest} 还在等待期，先升到市场认可的成熟版 ${targetVersion}）` : '';
           setOpMessage(market && market.features && market.features.update
-            ? `再点一次就通过插件市场升级 ${plugin.name}（市场认定最新：${marketLatest || '以市场为准'}；会改这个 profile 的 node_modules）`
+            ? `再点一次就通过插件市场升级 ${plugin.name} → ${targetVersion || '市场认可的成熟版'}${heldNote}；会改这个 profile 的 node_modules`
             : `再点一次就真的升级 ${plugin.name} → ${targetVersion}（会改这个 profile 的 node_modules）`);
           return;
         }
@@ -336,7 +350,8 @@ window.__ModuleLoader__.load({
             setOpMessage(result.ok
               ? `已升级：${plugin.name} → ${result.version || targetVersion}。` + (result.hot ? '已热加载，不用重启。' : '完全重启 DSH 后生效。') + (result.rollbackAvailable ? ' 留了回退点。' : ' 市场没留回退点。')
               : `升级没成功：${result.error}`);
-            await Promise.all([load(target), loadOps()]);
+            await Promise.all([load(target, { refresh: true }), loadOps()]);
+            readMarketUpdates();
             return;
           }
           const result = await postJson(EXECUTE_URL, { name: plugin.name, to: targetVersion, from: plugin.installed || null, confirm: true });
@@ -511,13 +526,38 @@ window.__ModuleLoader__.load({
       const queue = Array.isArray(versions.queue) ? versions.queue : [];
       const marketReady = !!(market && market.features && market.features.update);
       const marketById = new Map((marketPackages || []).map((item) => [item.name, item]));
+      const marketUpdateOf = (name) => (marketUpdates && marketUpdates[name]) || null;
       // 只数"装了新版的以外"：市场返回的清单里可能还留着刚升完的那几个，
       // 直接数长度会出现"头说 0 可升、行里却有升级按钮"的自相矛盾。
       const marketUpdatable = (marketPackages || []).filter((item) => {
         const current = (plugins.find((entry) => entry.name === item.name) || {}).installed;
         return !!item.latestVersion && item.latestVersion !== current;
       }).length;
-      const upgradeTargetOf = (plugin) => plugin.upgradeTo || (marketById.get(plugin.name) || {}).latestVersion || null;
+      // 目标版本：市场认识这个插件 → 完全听市场的。updateAvailable 才表示有一个「市场认可、现在装得上」的版本：
+      // 有 eligibleVersion 用它（latest 可能还在发布等待期里、会被 409）；没有可装的就是现在升不了。
+      // 市场不认识它（或市场通道不在）→ 用我们自己查到的 upgradeTo。
+      const upgradeTargetOf = (plugin) => {
+        const mu = marketUpdateOf(plugin.name);
+        if (mu) return mu.updateAvailable ? (mu.eligibleVersion || mu.latest || null) : null;
+        if (marketReady) return null;
+        return plugin.upgradeTo || null;
+      };
+      const fmtUntil = (iso) => {
+        const ms = Date.parse(iso);
+        if (!Number.isFinite(ms)) return '';
+        const left = ms - Date.now();
+        if (left <= 0) return '（即将可装）';
+        const hours = Math.floor(left / 3600000);
+        const mins = Math.ceil((left % 3600000) / 60000);
+        return hours > 0 ? `（约 ${hours} 小时 ${mins} 分钟后可装）` : `（约 ${mins} 分钟后可装）`;
+      };
+      // 等待期里的「最新版」不能装，行里要说清楚为什么这一行现在没有升级按钮
+      const heldNoteOf = (plugin) => {
+        const mu = marketUpdateOf(plugin.name);
+        const held = mu && mu.heldUpdate && mu.heldUpdate.latest;
+        if (!held) return '';
+        return `最新 ${held} 还在等待期${mu.heldUpdate.until ? fmtUntil(mu.heldUpdate.until) : ''}`;
+      };
       // 批量升级的清单：和行里「升级」按钮同一个判据（有目标版本才列）
       const batchItems = plugins
         .filter((plugin) => !!upgradeTargetOf(plugin))
@@ -592,7 +632,7 @@ window.__ModuleLoader__.load({
                     disabled: busy,
                   }, confirmKey === 'up:' + plugin.name ? '确认升级' : '升级'),
                 ])
-              : h('span', { className: 'us-tiny' }, plugin.latestVersion && plugin.latestVersion !== plugin.installed ? 'npm ' + plugin.latestVersion + '（不覆盖目标）' : '—')),
+              : h('span', { className: 'us-tiny' }, heldNoteOf(plugin) || (plugin.latestVersion && plugin.latestVersion !== plugin.installed ? 'npm ' + plugin.latestVersion + '（不覆盖目标）' : '—'))),
             h('td', { key: 's' }, h('span', { className: 'us-tone-' + (plugin.state === 'ok' ? 'ok' : plugin.state === 'upgrade' ? 'warn' : plugin.state === 'blocked' ? 'bad' : 'gray') },
               [h(Dot, { key: 'd', tone: tone }), plugin.stateLabel || plugin.state])),
           ]),
