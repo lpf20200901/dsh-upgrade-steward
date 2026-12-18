@@ -1,7 +1,7 @@
 {
   "schema": "product-flow/v0",
   "project": "dsh-upgrade-steward",
-  "current": "v1.0.0",
+  "current": "v1.0.3",
   "stage": "retro",
   "stages": [
     "propose",
@@ -60,7 +60,7 @@
       ]
     }
   },
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-18",
   "history": [
     {
       "version": "v1.0.0",
@@ -71,6 +71,21 @@
       "version": "v1.0.0",
       "stage": "retro",
       "note": "05-复盘已写，结论：继续（暂定）。3 天 7 次附件下载 / 0 star / 0 issue / 0 句对话；市场未收录（market.pin 404，PR #22408 open 且 1 条检查失败），npm 按设计不发；欠 02/03/04，两条判据未达成（四态一致、批量不拖垮）"
+    },
+    {
+      "version": "v1.0.1",
+      "stage": "release",
+      "note": "补记：宿主 peer 范围改成只声明下界 >=0.1.7-rc.1、不设上限；12-14 已发（GitHub Release 2026-12-14T07:24:52Z）"
+    },
+    {
+      "version": "v1.0.2",
+      "stage": "release",
+      "note": "补记：修「旧版插件看不见新版」（已装旧版但兼容的插件升级列永远 —；新版 npm 被旧缓存说已是最新）；12-14 已发（GitHub Release 2026-12-14T08:26:22Z）"
+    },
+    {
+      "version": "v1.0.3",
+      "stage": "release",
+      "note": "补记：修「点升级却都升级不了」（市场发布等待期 409 staleTarget）；12-17 已发（GitHub Release 2026-12-17T07:14:01Z / npm 1.0.3）"
     }
   ]
 }
