@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
     // version 必须与 package.json 一致 —— client-tests 有断言钉住。
     const PLUGIN_INFO = {
       name: 'dsh-upgrade-steward',
-      version: '1.0.4',
+      version: '1.1.0',
       github: 'lpf20200901/dsh-upgrade-steward',
       slogan: '升级工作台和插件之前，先把兼容性与回退路查清楚 · 欢迎 Star ⭐',
     };

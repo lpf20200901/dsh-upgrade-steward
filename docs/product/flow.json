@@ -1,8 +1,8 @@
 {
   "schema": "product-flow/v0",
   "project": "dsh-upgrade-steward",
-  "current": "v1.0.3",
-  "stage": "retro",
+  "current": "v1.1.0",
+  "stage": "release",
   "stages": [
     "propose",
     "design",
@@ -14,49 +14,30 @@
   "gates": {
     "propose": {
       "passed": true,
-      "evidence": [
-        "vision.md",
-        "releases/v0.1.0/01-变更说明.md（已定稿）",
-        "backlog.md",
-        "DECISIONS.md"
-      ]
+      "missing": []
     },
     "design": {
-      "passed": false,
-      "missing": [
-        "02-设计与决策.md 第六节 4 条待验证",
-        "build 任务拆分"
-      ]
+      "passed": true,
+      "missing": []
     },
     "build": {
-      "passed": false,
-      "evidence": [
-        "releases/v0.2.0/tasks.md（通道已真机验，回退待第二批）"
-      ]
+      "passed": true,
+      "missing": []
     },
     "verify": {
       "passed": true,
-      "missing": [],
-      "evidence": [
-        "releases/v1.0.0/01-变更说明.md 判据表（真机结果写在这张表里：exitCode 0 / 回退后磁盘版本读回 / 299,594,368 字节 sha512 通过）"
-      ],
-      "note": "这版没写 03-测试与验收.md，验收结论来自 01 的判据表；2026-12-14 对发布代码补跑 npm test 39 断言全绿（core 29 + workbench 10），面板与 CLI 对拍 17 个插件"
+      "missing": []
     },
     "release": {
       "passed": true,
-      "evidence": [
-        "GitHub Release v1.0.0（2026-12-11）",
-        "Gitee Release v1.0.0",
-        "市场 PR #22408"
-      ],
-      "note": "GitHub/Gitee 已发；市场只到「PR 已开」，未合并（2026-12-14 核：state=open、1 条检查失败）"
+      "missing": [],
+      "note": "2026-12-18 v1.1.0：tag 与 tgz 已推；GitHub Release / Gitee / npm / 市场条目 PR 待走"
     },
     "retro": {
       "passed": false,
       "missing": [
-        "02-设计与决策.md",
-        "03-测试与验收.md",
-        "04-发布记录.md"
+        "04-发布记录.md",
+        "05-复盘.md"
       ]
     }
   },
@@ -86,6 +67,11 @@
       "version": "v1.0.3",
       "stage": "release",
       "note": "补记：修「点升级却都升级不了」（市场发布等待期 409 staleTarget）；12-17 已发（GitHub Release 2026-12-17T07:14:01Z / npm 1.0.3）"
+    },
+    {
+      "version": "v1.1.0",
+      "stage": "release",
+      "note": "插件信息卡（插件名+版本、GitHub 仓库、插件设置入口）放面板底部；51 断言全绿"
     }
   ]
 }

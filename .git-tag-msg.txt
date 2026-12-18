@@ -1,0 +1,3 @@
+v1.0.3 — 不是不想升，是市场让它先等一等
+
+DSH 0.3.0-rc.3 起市场有发布等待期：升级目标必须用市场算出的 eligibleVersion，否则 /dsh-market/update 回 409 staleTarget。本版改为读 /dsh-market/updates，行里说明等待期，升级请求带上 eligibleVersion，成功后重读。

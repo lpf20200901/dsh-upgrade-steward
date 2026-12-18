@@ -1,0 +1,3 @@
+fix(upgrade): 升级目标与市场口径对齐——发布等待期里的最新版不再显示成可升级版本
+
+DSH 0.3.0-rc.3 + dshmarket 1.88.3：/dsh-market/update 不带 eligibleVersion 时若最新版还在等待期会 409 staleTarget，且不写任何日志；我们的目标版本来自 npm 最新版。改为读 /dsh-market/updates：updateAvailable + eligibleVersion 才是可升目标，请求体带上 eligibleVersion，行里说明等待期，成功后重读。新增 test/market-client-tests.mjs（5 断言）。
