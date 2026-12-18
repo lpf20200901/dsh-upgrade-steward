@@ -64,6 +64,26 @@ check('成功分支会重读市场口径（否则表格停在上一次的版本�
   assert.ok(src.includes('load(target, { refresh: true })'), '升级成功后没强制刷新 state');
 });
 
+/* ---------------------------------------------------------------- 插件信息卡（学 dsh-context） */
+{
+  const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
+  check('插件信息卡：有标题与三行信息（插件 / GitHub / 插件设置）', () => {
+    assert.ok(src.includes('function pluginInfoCard(') && src.includes("'插件信息'") && src.includes("'GitHub'") && src.includes("'插件设置'") && src.includes("'打开插件设置'"));
+  });
+  check('插件信息卡：插件名与版本对得上 package.json', () => {
+    assert.ok(src.includes("name: 'dsh-upgrade-steward'") && src.includes("version: '" + pkg.version + "'"));
+  });
+  check('插件信息卡：GitHub 仓库链接正确', () => {
+    assert.ok(src.includes("github: 'lpf20200901/dsh-upgrade-steward'") && src.includes("'https://github.com/' + PLUGIN_INFO.github"));
+  });
+  check('插件信息卡：设置按钮走 pluginNavigation.openBundle', () => {
+    assert.ok(src.includes("ctx.get('pluginNavigation')") && src.includes('nav.openBundle(name)'));
+  });
+  check('插件信息卡：组件树里确实挂了它（带 openSettings）', () => {
+    assert.ok(src.includes('pluginInfoCard(props && props.openSettings)') && src.includes('Object.assign({}, props, { t, openSettings })'));
+  });
+}
+
 if (failed.length) {
   console.error(`\n${failed.length} 条失败：`);
   for (const line of failed) console.error('  ✗ ' + line);

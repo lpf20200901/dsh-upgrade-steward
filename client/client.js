@@ -48,6 +48,15 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-upgrade-steward/page.css';
     const NS = 'dsh-upgrade-steward';
 
+    // 「插件信息」卡（学 dsh-context）：插件名/版本、GitHub 仓库、插件设置入口。
+    // version 必须与 package.json 一致 —— client-tests 有断言钉住。
+    const PLUGIN_INFO = {
+      name: 'dsh-upgrade-steward',
+      version: '1.0.4',
+      github: 'lpf20200901/dsh-upgrade-steward',
+      slogan: '升级工作台和插件之前，先把兼容性与回退路查清楚 · 欢迎 Star ⭐',
+    };
+
     /* ------------------------------------------------------------------ 样式 */
     const CSS = [
       '.us-root{--us-bg:var(--dsw-alias-bg-base,#070a12);--us-panel:var(--dsw-alias-bg-layer-1,#0d1220);--us-panel2:var(--dsw-alias-bg-layer-2,#121a2b);--us-border:var(--dsw-alias-border-l2,rgba(120,150,200,.18));--us-text:var(--dsw-alias-label-primary,#e6edf7);--us-muted:var(--dsw-alias-label-secondary,#8ea0bd);--us-cyan:#6ee7ff;--us-green:#34d399;--us-amber:#fbbf24;--us-red:#f87171;--us-slate:#94a3b8;background:var(--us-bg);color:var(--us-text);height:100%;min-height:0;overflow-y:auto;box-sizing:border-box;font-size:13px;line-height:1.55}',
@@ -92,6 +101,16 @@ window.__ModuleLoader__.load({
       '.us-pick{border:1px solid var(--us-border);background:var(--us-panel2);color:var(--us-muted);border-radius:7px;padding:2px 9px;font:inherit;font-size:11px;cursor:pointer}',
       '.us-pick.is-on{color:var(--us-cyan);border-color:rgba(110,231,255,.5);background:rgba(110,231,255,.08)}',
       '.us-seg{display:inline-block;margin-right:6px;font-size:11px;color:var(--us-muted)}',
+      '.us-info{margin-top:14px;border:1px solid var(--us-border);border-radius:10px;background:var(--us-panel);padding:9px 11px}',
+      '.us-info-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}',
+      '.us-info-title{font-weight:600}',
+      '.us-info-slogan{color:var(--us-cyan);font-size:12px;text-decoration:none}',
+      '.us-info-slogan:hover{text-decoration:underline}',
+      '.us-info-row{display:flex;align-items:baseline;gap:10px;padding:2px 0;color:inherit;text-decoration:none;cursor:pointer;background:transparent;border:0;font:inherit;text-align:left}',
+      '.us-info-row:hover .us-info-value{text-decoration:underline}',
+      '.us-info-label{width:64px;flex:none;color:var(--us-muted)}',
+      '.us-info-value{word-break:break-all}',
+      '.us-info-btn{width:100%}',
     ].join('\n');
 
     let styleInjected = false;
@@ -142,6 +161,33 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ 主页面 */
+    function pluginInfoCard(onOpen) {
+      var repo = 'https://github.com/' + PLUGIN_INFO.github;
+      var row = function (key, label, value, href, title) {
+        return h('a', {
+          key: key, className: 'us-info-row', href: href, target: '_blank', rel: 'noreferrer', title: title || '',
+        }, [
+          h('span', { key: 'l', className: 'us-info-label' }, label),
+          h('span', { key: 'v', className: 'us-info-value' }, value),
+        ]);
+      };
+      return h('div', { key: 'plugininfo', className: 'us-info' }, [
+        h('div', { key: 'h', className: 'us-info-head' }, [
+          h('span', { key: 't', className: 'us-info-title' }, '插件信息'),
+          h('a', { key: 's', className: 'us-info-slogan', href: repo, target: '_blank', rel: 'noreferrer' }, PLUGIN_INFO.slogan),
+        ]),
+        row('name', '插件', PLUGIN_INFO.name + ' (v' + PLUGIN_INFO.version + ')', repo + '#readme', '到 GitHub 看这个插件'),
+        row('gh', 'GitHub', PLUGIN_INFO.github, repo, PLUGIN_INFO.github),
+        h('button', {
+          key: 'set', type: 'button', className: 'us-info-row us-info-btn',
+          onClick: function () { if (typeof onOpen === 'function') onOpen(PLUGIN_INFO.name); },
+        }, [
+          h('span', { key: 'l', className: 'us-info-label' }, '插件设置'),
+          h('span', { key: 'v', className: 'us-info-value' }, '打开插件设置'),
+        ]),
+      ]);
+    }
+
     function PageInner(props) {
       ensureStyles();
       const t = props && typeof props.t === 'function' ? props.t : (key) => key;
@@ -785,6 +831,7 @@ window.__ModuleLoader__.load({
         h('div', { key: 'snap', className: 'us-tiny', style: { marginTop: 4 } },
           '本机快照 ' + (state.snapshots?.count || 0) + ' 份' + (state.snapshots?.last?.at ? '，最近一次 ' + clockOf(state.snapshots.last.at) : '') +
           '。预检只读；插件升级会真的改这个 profile（每次都给二次确认，且留操作记录可回退）。'),
+        pluginInfoCard(props && props.openSettings),
       ]));
     }
 
@@ -834,7 +881,14 @@ window.__ModuleLoader__.load({
         }
       })();
 
-      const Page = (props) => h(PageInner, Object.assign({}, props, { t }));
+      const openSettings = (name) => {
+        try {
+          const nav = typeof ctx.get === 'function' ? ctx.get('pluginNavigation') : null;
+          if (nav && typeof nav.openBundle === 'function') { nav.openBundle(name); return true; }
+        } catch (error) { /* 门面不给这个服务时静默 */ }
+        return false;
+      };
+      const Page = (props) => h(PageInner, Object.assign({}, props, { t, openSettings }));
       const slot = (name, register) => {
         if (!ctx.slots || typeof ctx.slots.inject !== 'function') return;
         ctx.slots.inject(name, register);
