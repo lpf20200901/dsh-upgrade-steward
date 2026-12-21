@@ -34,14 +34,11 @@
       "note": "2026-12-18 v1.1.0：tag 与 tgz 已推；GitHub Release / Gitee / npm / 市场条目 PR 待走"
     },
     "retro": {
-      "passed": false,
-      "missing": [
-        "04-发布记录.md",
-        "05-复盘.md"
-      ]
+      "passed": true,
+      "missing": []
     }
   },
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-21",
   "history": [
     {
       "version": "v1.0.0",
@@ -72,6 +69,11 @@
       "version": "v1.1.0",
       "stage": "release",
       "note": "插件信息卡（插件名+版本、GitHub 仓库、插件设置入口）放面板底部；51 断言全绿"
+    },
+    {
+      "version": "v1.1.0",
+      "stage": "retro",
+      "note": "05-复盘 已写（结论：继续）。数字取自 2026-12-21 09:00 快照；04-发布记录 / 05-复盘 为发版后补写（tag 不含）"
     }
   ]
 }
