@@ -17,6 +17,7 @@ import { planSegments } from '../src/upstream.mjs';
 import { listSnapshots, writeSnapshot } from '../src/snapshot.mjs';
 import { assembleState } from '../src/state.mjs';
 import { parseReleases, tagToVersion } from '../src/versions.mjs';
+import { createRoutes } from '../src/api.mjs';
 
 let passed = 0;
 const failed = [];
@@ -476,6 +477,18 @@ checkAsync('补记一条「别人替我升的」日志，并按它回退', async
 });
 
 /* ------------------------------------------------------------------ 收尾 */
+// 路由准入：DSH >= 0.2.3 默认要会话凭据 + 来源检查；12 条路由都必须声明 auth: 'required'。
+check('12 条路由都是 exact 且声明了宿主路由准入 auth: required', () => {
+  const routes = createRoutes({ paths: { stateDir: tmp, profileDir: tmp, dshHome: tmp }, config: {}, ctx: null });
+  assert.equal(routes.length, 12);
+  assert.ok(routes.every((route) => route.kind === 'exact' && route.auth === 'required'));
+});
+check('宿主下限抬到 >=0.2.3（engines.dsh 与 peer 一致，不设上界）', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.engines?.dsh, '>=0.2.3');
+  assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh'], '>=0.2.3');
+});
+
 // 先把所有异步用例等到结果，再清理与汇总 —— 否则失败会落在汇总之后，进程仍然 exit 0。
 await Promise.allSettled(pending);
 fs.rmSync(tmp, { recursive: true, force: true });

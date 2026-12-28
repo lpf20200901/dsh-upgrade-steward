@@ -150,3 +150,10 @@
 - 验证：带 `eligibleVersion:0.4.27` POST → 200 装到 0.4.27；UI 点 skills-manager → 1.5.15 成功。
 - 契约测试：`test/market-client-tests.mjs`（5 断言，走查 client 源码；它是 classic script，不能 import）。
 
+## 2026-12-28 · 路由准入：A 计划 + 只设下限 + 以后都加路由
+
+- **定**：四插件的 HTTP 路由都声明 `auth: 'required'`，`engines.dsh` 与 peer 下限一起抬到 `>=0.2.3`（**只设下限、不设上界**）；本插件 12 条 exact 路由都经 `guarded()`，一处加即全覆盖；旧线 0.1.7–0.2.2 不再声明支持。
+- **为什么**：DSH 0.2.3 起 Web Server 对 HTTP 路由有统一的准入（`webserver/authorize`：来源检查 + 会话凭据）。之前路由只写 `{kind,path,handler}`、靠 handler 里的 loopback / Origin 自查。
+- **否决**：保留旧线 + handler 里调 `connection.admit()`（要写版本兼容层）；什么都不写（依赖宿主默认值）。
+- **长期约定（用户 2026-12-28 明确）**：以后开发 DSH 版本，都要加 DSH 路由准入（`auth: 'required'`）。
+
